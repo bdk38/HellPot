@@ -6,9 +6,10 @@
 #   3. From main: git tag -a vX.Y.Z -m "HellPot Community vX.Y.Z"
 #   4. git push origin main --tags
 #
-# This workflow builds Linux/macOS archives, .deb/.rpm/.apk packages, checksums,
-# and multi-arch Docker images (linux/amd64, linux/arm64, linux/arm/v7) pushed to
-# Docker Hub (bdk38/hellpot-community) and GHCR (ghcr.io/bdk38/hellpot-community).
+# This workflow builds Linux/macOS archives, .deb/.rpm/.apk packages, checksums
+# signed with Sigstore Cosign, SLSA build provenance, and multi-arch Docker
+# images (linux/amd64, linux/arm64, linux/arm/v7) pushed and signed on Docker
+# Hub (bdk38/hellpot-community) and GHCR (ghcr.io/bdk38/hellpot-community).
 # Use workflow_dispatch with dry_run=true to test builds without publishing.
 name: Release
 
@@ -39,18 +40,23 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Keep in sync with go.mod
           go-version: '1.26.12'
           cache: true
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Extract release notes from CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
@@ -67,7 +73,7 @@ jobs:
 
       - name: Run GoReleaser (publish)
         if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: '~> v2'
@@ -75,13 +81,29 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Attest build provenance
+        id: attest
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+
+      - name: Upload provenance bundle to release
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release upload "${GITHUB_REF_NAME}" "${BUNDLE_PATH}#hellpot_${VERSION}.intoto.jsonl" --clobber
+
       - name: Run GoReleaser (snapshot dry-run)
         if: "! (startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push')"
-        uses: goreleaser/goreleaser-action@v7
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           distribution: goreleaser
           version: '~> v2'
-          args: release --snapshot --clean --skip=publish
+          args: release --snapshot --clean --skip=publish,sign
 
   docker:
     name: Build & Push Multi-Arch Docker Image
@@ -90,6 +112,8 @@ jobs:
       contents: read
       # Required to push the image to GitHub Container Registry (ghcr.io)
       packages: write
+      # Required for Sigstore keyless OIDC image signing
+      id-token: write
     steps:
       - name: Determine publish mode
         id: mode
@@ -129,34 +153,34 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Login to Docker Hub
         if: steps.mode.outputs.dockerhub == 'true'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Login to GitHub Container Registry
         if: steps.mode.outputs.ghcr == 'true'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.mode.outputs.images }}
           tags: |
@@ -165,14 +189,34 @@ jobs:
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' }}
 
       - name: Build and push
-        uses: docker/build-push-action@v7
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: ${{ steps.mode.outputs.push == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           platforms: linux/amd64,linux/arm64,linux/arm/v7
+          provenance: mode=max
+          sbom: true
           build-args: |
             VERSION=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign Docker images with Cosign
+        if: steps.mode.outputs.push == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          PUSH_DOCKERHUB: ${{ steps.mode.outputs.dockerhub }}
+          PUSH_GHCR: ${{ steps.mode.outputs.ghcr }}
+        run: |
+          if [ "$PUSH_DOCKERHUB" = "true" ]; then
+            cosign sign --yes "docker.io/bdk38/hellpot-community@${DIGEST}"
+          fi
+          if [ "$PUSH_GHCR" = "true" ]; then
+            cosign sign --yes "ghcr.io/bdk38/hellpot-community@${DIGEST}"
+          fi

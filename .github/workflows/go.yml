@@ -11,9 +11,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: 1.26.12
           cache: true
@@ -25,13 +25,15 @@ jobs:
         run: go vet -v ./...
       - name: gosec ./...
         run: | # https://github.com/securego/gosec/issues/469
-          export PATH=$PATH:$(go env GOPATH)/bin
+          GOPATH_BIN="$(go env GOPATH)/bin"
+          export PATH="$PATH:$GOPATH_BIN"
           go install github.com/securego/gosec/v2/cmd/gosec@v2.22.0
           gosec ./...
       - name: govulncheck ./...
         run: |
-          export PATH=$PATH:$(go env GOPATH)/bin
-          go install golang.org/x/vuln/cmd/govulncheck@latest
+          GOPATH_BIN="$(go env GOPATH)/bin"
+          export PATH="$PATH:$GOPATH_BIN"
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
           govulncheck ./...
       - name: go test -race -v ./...
         run: go test -race -v ./...

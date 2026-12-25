@@ -91,16 +91,39 @@ tar -xzf hellpot_VERSION_linux_amd64.tar.gz
 
 You can also generate a fresh default config in the current directory with `./hellpot --genconfig`.
 
-### Verify checksums
+### Verify a release
 
-Download `checksums.txt` from the same release and verify your file before installing:
+Releases include SHA-256 checksums (`checksums.txt`), a Sigstore keyless signature bundle (`checksums.txt.sigstore.json`), and SLSA build provenance attestations. Container images are also signed by digest with Cosign and carry Buildx provenance and SBOM attestations.
+
+**Verify checksums and Sigstore signature:**
 
 ```bash
+cosign verify-blob \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp='https://github.com/bdk38/HellPot/.github/workflows/release.yml@refs/tags/v.*' \
+  --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+  checksums.txt
+
 # Linux
 sha256sum --ignore-missing -c checksums.txt
 
 # macOS
 shasum -a 256 --ignore-missing -c checksums.txt
+```
+
+**Verify SLSA build provenance (GitHub CLI):**
+
+```bash
+gh attestation verify hellpot_VERSION_linux_amd64.tar.gz --repo bdk38/HellPot
+```
+
+**Verify a Docker image:**
+
+```bash
+cosign verify \
+  --certificate-identity-regexp='https://github.com/bdk38/HellPot/.github/workflows/release.yml@refs/tags/v.*' \
+  --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+  ghcr.io/bdk38/hellpot-community:VERSION
 ```
 
 ---

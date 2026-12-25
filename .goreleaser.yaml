@@ -80,6 +80,17 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
+signs:
+  - id: cosign
+    cmd: cosign
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
+    artifacts: checksum
+
 snapshot:
   version_template: "{{ incpatch .Version }}-next"
 
@@ -97,9 +108,20 @@ release:
   footer: |
     ---
 
-    ### Verify checksums
+    ### Verify release
     ```bash
-    sha256sum -c checksums.txt
+    # Verify the Sigstore keyless signature on checksums.txt
+    cosign verify-blob \
+      --bundle checksums.txt.sigstore.json \
+      --certificate-identity-regexp='https://github.com/bdk38/HellPot/.github/workflows/release.yml@refs/tags/v.*' \
+      --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+      checksums.txt
+
+    # Verify artifact checksums
+    sha256sum --ignore-missing -c checksums.txt
+
+    # Verify SLSA build provenance (GitHub CLI)
+    gh attestation verify <artifact> --repo bdk38/HellPot
     ```
 
     ### Docker
