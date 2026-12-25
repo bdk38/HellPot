@@ -6,43 +6,38 @@
 #   3. From main: git tag -a vX.Y.Z -m "HellPot Community vX.Y.Z"
 #   4. git push origin main --tags
 #
-# This workflow builds Linux/macOS binaries and publishes a GitHub Release.
-# Do not use slash-commands or a second release workflow — that caused
-# duplicate assets and branch/tag confusion historically.
+# This workflow builds Linux/macOS archives, .deb/.rpm/.apk packages, checksums,
+# and multi-arch Docker images (linux/amd64, linux/arm64, linux/arm/v7).
+# Use workflow_dispatch with dry_run=true to test builds without publishing.
 name: Release
 
 on:
   push:
     tags:
       - 'v*'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '.goreleaser.yaml'
+      - 'Dockerfile'
+      - 'packaging/**'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build all release artifacts and Docker images without publishing'
+        type: boolean
+        default: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build:
-    name: Build for ${{ matrix.os }}-${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: linux
-            arch: amd64
-            runner: ubuntu-latest
-          - os: linux
-            arch: arm64
-            runner: ubuntu-latest
-          - os: linux
-            arch: arm
-            runner: ubuntu-latest
-          - os: darwin
-            arch: amd64
-            runner: macos-latest
-          - os: darwin
-            arch: arm64
-            runner: macos-latest
-
+  goreleaser:
+    name: Build & Release Artifacts
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -56,75 +51,81 @@ jobs:
           go-version: '1.26.12'
           cache: true
 
-      - name: Build binary
-        env:
-          GOOS: ${{ matrix.os }}
-          GOARCH: ${{ matrix.arch }}
-          CGO_ENABLED: 0
+      - name: Extract release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
         run: |
-          VERSION="${GITHUB_REF#refs/tags/}"
-          BINARY_NAME="HellPot-Community-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}"
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v ver="## [${VERSION}]" '
+            index($0, ver) == 1 { found=1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "See [CHANGELOG.md](https://github.com/bdk38/HellPot/blob/main/CHANGELOG.md) for release notes." > release-notes.md
+          fi
 
-          go build -trimpath \
-            -ldflags "-s -w -X main.version=${VERSION}" \
-            -o "${BINARY_NAME}" \
-            ./cmd/HellPot
-
-      - name: Generate checksum
-        run: |
-          VERSION="${GITHUB_REF#refs/tags/}"
-          BINARY_NAME="HellPot-Community-${VERSION}-${{ matrix.os }}-${{ matrix.arch }}"
-          sha256sum "${BINARY_NAME}" > "${BINARY_NAME}.sha256"
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v7
+      - name: Run GoReleaser (publish)
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        uses: goreleaser/goreleaser-action@v7
         with:
-          name: HellPot-Community-${{ matrix.os }}-${{ matrix.arch }}
-          path: |
-            HellPot-Community-*
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --clean --release-notes=release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run GoReleaser (snapshot dry-run)
+        if: "! (startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push')"
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --snapshot --clean --skip=publish
 
   docker:
-    name: Build and push Docker image
+    name: Build & Push Multi-Arch Docker Image
     runs-on: ubuntu-latest
-    # Only run when Docker Hub credentials are configured.
-    # Missing secrets skip this job instead of failing the whole release.
     steps:
-      - name: Check Docker Hub secrets
-        id: secrets
+      - name: Determine publish mode
+        id: mode
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          if [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
+          IS_TAG_PUSH="false"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            IS_TAG_PUSH="true"
+          fi
+          if [ "$IS_TAG_PUSH" = "true" ] && [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "push=true" >> "$GITHUB_OUTPUT"
           else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "Docker Hub secrets not set — skipping image publish."
+            echo "push=false" >> "$GITHUB_OUTPUT"
+            if [ "$IS_TAG_PUSH" = "true" ]; then
+              echo "Docker Hub secrets not set — building without push."
+            else
+              echo "Dry-run / PR validation — building multi-arch image without push."
+            fi
           fi
 
       - name: Checkout code
-        if: steps.secrets.outputs.available == 'true'
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Login to Docker Hub
-        if: steps.secrets.outputs.available == 'true'
+        if: steps.mode.outputs.push == 'true'
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: Set up QEMU
-        if: steps.secrets.outputs.available == 'true'
         uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        if: steps.secrets.outputs.available == 'true'
         uses: docker/setup-buildx-action@v4
 
       - name: Docker meta
-        if: steps.secrets.outputs.available == 'true'
         id: meta
         uses: docker/metadata-action@v6
         with:
@@ -132,68 +133,17 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' }}
 
       - name: Build and push
-        if: steps.secrets.outputs.available == 'true'
         uses: docker/build-push-action@v7
         with:
           context: .
-          push: true
+          push: ${{ steps.mode.outputs.push == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
           build-args: |
-            VERSION=${{ github.ref_name }}
-
-  release:
-    name: Create GitHub Release
-    needs: build
-    runs-on: ubuntu-latest
-    # Only create/update a release for real version tags (not workflow_dispatch noise).
-    if: startsWith(github.ref, 'refs/tags/v')
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Download all artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: ./binaries
-
-      - name: Prepare release assets
-        run: |
-          mkdir -p release-assets
-          find ./binaries -type f -exec mv {} ./release-assets/ \;
-          cd release-assets
-          find . -name 'HellPot-Community-*' ! -name '*.sha256' -exec sha256sum {} \; > checksums.sha256.txt
-          ls -la
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v3
-        with:
-          draft: false
-          generate_release_notes: true
-          files: ./release-assets/*
-          body: |
-            ## HellPot Community ${{ github.ref_name }}
-
-            ### Downloads
-            Pre-built binaries for Linux and macOS are attached below.
-
-            ### Verify checksums
-            ```bash
-            sha256sum -c checksums.sha256.txt
-            ```
-
-            ### Docker
-            If Docker Hub publishing is configured for this repository:
-            ```bash
-            docker pull bdk38/hellpot-community:${{ github.ref_name }}
-            ```
-
-            ### Release notes
-            See generated notes below and `CHANGELOG.md` on `main`.
+            VERSION=${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -8,7 +8,7 @@ that previously came from overlapping workflows and slash-commands.
 1. Land all intended changes on `main` via PR.
 2. Update version metadata on `main` before tagging:
    - `internal/config/globals.go` → `Version`
-   - `CHANGELOG.md` → new section
+   - `CHANGELOG.md` → new `## [X.Y.Z] - YYYY-MM-DD` section (used directly as the GitHub Release body)
    - `README.md` latest-release links (if needed)
    - `SECURITY.md` supported versions (if needed)
 3. Ensure CI (`Vibe Check`) is green on `main`.
@@ -22,11 +22,17 @@ that previously came from overlapping workflows and slash-commands.
    ```
 
 5. GitHub Actions workflow **Release** (`.github/workflows/release.yml`) will:
-   - build Linux/macOS binaries
-   - attach checksums
-   - create the GitHub Release
-   - optionally push `bdk38/hellpot-community` to Docker Hub when
-     `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets exist
+   - run GoReleaser v2 (`.goreleaser.yaml`) to build:
+     - static `tar.gz` archives for Linux (`amd64`, `arm64`, `armv7`, `386`) and macOS (`amd64`, `arm64`) containing `hellpot`, `LICENSE`, `README.md`, and `config.toml`
+     - Linux packages (`.deb`, `.rpm`, `.apk`) installing `/usr/bin/hellpot`, `/etc/hellpot/config.toml`, and a disabled-by-default systemd unit (`/usr/lib/systemd/system/hellpot.service`)
+     - `checksums.txt` (SHA-256)
+   - publish the GitHub Release using the matching section of `CHANGELOG.md`
+   - build and push multi-arch Docker images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) to `bdk38/hellpot-community` (`X.Y.Z`, `X.Y`, `latest`) when `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets exist
+
+## Dry-run testing
+
+You can test the full GoReleaser and multi-arch Docker build without publishing
+by running **Actions → Release → Run workflow** with `dry_run: true`.
 
 ## Rules of the road
 
@@ -35,13 +41,13 @@ that previously came from overlapping workflows and slash-commands.
 - **Do not** manually draft a GitHub Release and expect a second workflow to
   rebuild everything — tagging `main` is enough.
 - Prefer annotated tags: `git tag -a`.
-- Tag names must match `v*` (example: `v0.7.1`).
+- Tag names must match `v*` (example: `v0.7.4`).
 
 ## After a release
 
 1. Confirm the Actions run succeeded.
-2. Spot-check one Linux and one macOS asset download + checksum.
-3. If Docker secrets are configured, confirm the image tag on Docker Hub.
+2. Spot-check one Linux archive/package and one macOS archive download + `checksums.txt`.
+3. If Docker secrets are configured, confirm the `X.Y.Z`, `X.Y`, and `latest` tags and multi-arch manifests on Docker Hub.
 4. Close any milestone / note unreleased items still on `main`.
 
 ## Why this is strict
