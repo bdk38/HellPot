@@ -6,6 +6,9 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- Default `http.unix_socket_permissions` changed from `0666` to `0660`, so only HellPot's user and group can connect to the Unix socket. Setups whose reverse proxy runs as a different user may need to add that user to HellPot's group or set the permission back to `0666`.
+
 ## [0.7.4] - 2026-12-25
 
 ### Added

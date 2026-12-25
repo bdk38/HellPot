@@ -10,8 +10,7 @@ images), and the issues reported against them.
 | Version | Supported |
 | ------- | --------- |
 | 0.7.x   | Yes. Fixes ship in a new 0.7.x patch release. |
-| 0.6.x   | Security fixes only. |
-| < 0.6   | No. |
+| < 0.7   | No. |
 
 The latest release on the [Releases page](https://github.com/bdk38/HellPot/releases)
 is the recommended deployment target. Release archives and packages are
@@ -185,8 +184,9 @@ These practices reduce the impact of a vulnerability:
 
 ## Dependency maintenance
 
-- Go module and GitHub Actions updates are proposed by Dependabot. CodeQL
-  code scanning and `gosec` run in CI.
+- Dependabot security updates and version updates are both enabled for Go
+  modules and GitHub Actions. CodeQL code scanning, `gosec`, and
+  `govulncheck` run in CI.
 - `github.com/mitchellh/reflectwalk` and `github.com/mitchellh/copystructure`
   are archived upstream. HellPot uses maintained forks,
   [`bdk38/reflectwalk`](https://github.com/bdk38/reflectwalk) and

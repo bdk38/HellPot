@@ -30,7 +30,9 @@ console_time_format = "15:04:05"
 [http]
 use_unix_socket = false
 unix_socket_path = "/var/run/hellpot"
-unix_socket_permissions = "0666"
+# Default 0660: only HellPot's user and group can connect. The reverse proxy user must be
+# in HellPot's group, or set this back to "0666" if the proxy runs as a different user.
+unix_socket_permissions = "0660"
 # 0.0.0.0 is required inside containers so published ports can reach HellPot.
 bind_addr = "0.0.0.0"
 bind_port = "8080"
