@@ -84,8 +84,12 @@ snapshot:
   version_template: "{{ incpatch .Version }}-next"
 
 changelog:
-  # Hand-written CHANGELOG.md is passed via --release-notes in release.yml
-  disable: true
+  # Hand-written CHANGELOG.md is passed via --release-notes in release.yml.
+  # Do not set disable: true here: it makes GoReleaser skip the changelog pipe
+  # entirely, which also ignores the --release-notes file and publishes a
+  # release body containing only the footer. When --release-notes is given,
+  # GoReleaser uses that file and does not generate a git-log changelog.
+  disable: false
 
 release:
   draft: false
