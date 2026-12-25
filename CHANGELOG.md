@@ -10,6 +10,8 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - README badges refreshed: removed the retired Go Report Card and shut-down godoc.org badges, and added CI status, latest release, Docker Hub, GHCR, pkg.go.dev, and OpenSSF Scorecard badges. Added a weekly OpenSSF Scorecard workflow that publishes results and uploads them to code scanning.
 
 ### Security
+- Pinned all GitHub Actions in `go.yml` and `release.yml` to full commit SHAs, and pinned `govulncheck` in CI to `v1.11.0`.
+- Added Sigstore keyless signing (Cosign) for release `checksums.txt` (`checksums.txt.sigstore.json`) and multi-arch Docker images on Docker Hub and GHCR, SLSA build provenance attestations (`actions/attest-build-provenance` + `hellpot_<VERSION>.intoto.jsonl` release asset), and Buildx provenance/SBOM attestations on container images.
 - Default `http.unix_socket_permissions` changed from `0666` to `0660`, so only HellPot's user and group can connect to the Unix socket. Setups whose reverse proxy runs as a different user may need to add that user to HellPot's group or set the permission back to `0666`.
 
 ## [0.7.4] - 2026-12-25

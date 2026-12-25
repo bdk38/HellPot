@@ -25,11 +25,41 @@ that previously came from overlapping workflows and slash-commands.
    - run GoReleaser v2 (`.goreleaser.yaml`) to build:
      - static `tar.gz` archives for Linux (`amd64`, `arm64`, `armv7`, `386`) and macOS (`amd64`, `arm64`) containing `hellpot`, `LICENSE`, `README.md`, and `config.toml`
      - Linux packages (`.deb`, `.rpm`, `.apk`) installing `/usr/bin/hellpot`, `/etc/hellpot/config.toml`, and a disabled-by-default systemd unit (`/usr/lib/systemd/system/hellpot.service`)
-     - `checksums.txt` (SHA-256)
+     - `checksums.txt` (SHA-256) and its Sigstore keyless signature bundle (`checksums.txt.sigstore.json`)
    - publish the GitHub Release using the matching section of `CHANGELOG.md`
-   - build and push multi-arch Docker images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) tagged `X.Y.Z`, `X.Y`, and `latest` to:
+   - generate SLSA build provenance via `actions/attest-build-provenance` and upload `hellpot_<VERSION>.intoto.jsonl` to the release
+   - build, attest (provenance + SBOM), push, and Cosign-sign multi-arch Docker images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) tagged `X.Y.Z`, `X.Y`, and `latest` to:
      - Docker Hub `bdk38/hellpot-community`, when `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets exist
      - GitHub Container Registry `ghcr.io/bdk38/hellpot-community`, using the workflow `GITHUB_TOKEN` (`packages: write`)
+
+## Verify a release
+
+Verify `checksums.txt` with Cosign, then check your downloaded archive or package against it:
+
+```bash
+cosign verify-blob \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp='https://github.com/bdk38/HellPot/.github/workflows/release.yml@refs/tags/v.*' \
+  --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+  checksums.txt
+
+sha256sum --ignore-missing -c checksums.txt
+```
+
+Verify SLSA build provenance with the GitHub CLI:
+
+```bash
+gh attestation verify hellpot_<VERSION>_linux_amd64.tar.gz --repo bdk38/HellPot
+```
+
+Verify a container image (Docker Hub or GHCR):
+
+```bash
+cosign verify \
+  --certificate-identity-regexp='https://github.com/bdk38/HellPot/.github/workflows/release.yml@refs/tags/v.*' \
+  --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+  ghcr.io/bdk38/hellpot-community:<VERSION>
+```
 
 ## Dry-run testing
 
