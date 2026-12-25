@@ -60,9 +60,9 @@ jobs:
             index($0, ver) == 1 { found=1; next }
             found && /^## \[/ { exit }
             found { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
-            echo "See [CHANGELOG.md](https://github.com/bdk38/HellPot/blob/main/CHANGELOG.md) for release notes." > release-notes.md
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          if [ ! -s "$RUNNER_TEMP/release-notes.md" ]; then
+            echo "See [CHANGELOG.md](https://github.com/bdk38/HellPot/blob/main/CHANGELOG.md) for release notes." > "$RUNNER_TEMP/release-notes.md"
           fi
 
       - name: Run GoReleaser (publish)
@@ -71,7 +71,7 @@ jobs:
         with:
           distribution: goreleaser
           version: '~> v2'
-          args: release --clean --release-notes=release-notes.md
+          args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
