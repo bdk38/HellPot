@@ -7,7 +7,8 @@
 #   4. git push origin main --tags
 #
 # This workflow builds Linux/macOS archives, .deb/.rpm/.apk packages, checksums,
-# and multi-arch Docker images (linux/amd64, linux/arm64, linux/arm/v7).
+# and multi-arch Docker images (linux/amd64, linux/arm64, linux/arm/v7) pushed to
+# Docker Hub (bdk38/hellpot-community) and GHCR (ghcr.io/bdk38/hellpot-community).
 # Use workflow_dispatch with dry_run=true to test builds without publishing.
 name: Release
 
@@ -85,6 +86,10 @@ jobs:
   docker:
     name: Build & Push Multi-Arch Docker Image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Required to push the image to GitHub Container Registry (ghcr.io)
+      packages: write
     steps:
       - name: Determine publish mode
         id: mode
@@ -96,16 +101,32 @@ jobs:
           if [ "${GITHUB_EVENT_NAME}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             IS_TAG_PUSH="true"
           fi
+          DOCKERHUB="false"
           if [ "$IS_TAG_PUSH" = "true" ] && [ -n "$DOCKERHUB_USERNAME" ] && [ -n "$DOCKERHUB_TOKEN" ]; then
+            DOCKERHUB="true"
+          fi
+          # GHCR uses the workflow GITHUB_TOKEN, so it publishes on every tag push.
+          GHCR="$IS_TAG_PUSH"
+          echo "dockerhub=$DOCKERHUB" >> "$GITHUB_OUTPUT"
+          echo "ghcr=$GHCR" >> "$GITHUB_OUTPUT"
+          if [ "$DOCKERHUB" = "true" ] || [ "$GHCR" = "true" ]; then
             echo "push=true" >> "$GITHUB_OUTPUT"
           else
             echo "push=false" >> "$GITHUB_OUTPUT"
-            if [ "$IS_TAG_PUSH" = "true" ]; then
-              echo "Docker Hub secrets not set — building without push."
-            else
-              echo "Dry-run / PR validation — building multi-arch image without push."
-            fi
+            echo "Dry-run / PR validation — building multi-arch image without push."
           fi
+          if [ "$IS_TAG_PUSH" = "true" ] && [ "$DOCKERHUB" = "false" ]; then
+            echo "Docker Hub secrets not set — pushing to GHCR only."
+          fi
+          # Only tag registries this run will actually push to.
+          {
+            echo "images<<EOF"
+            if [ "$IS_TAG_PUSH" = "false" ] || [ "$DOCKERHUB" = "true" ]; then
+              echo "bdk38/hellpot-community"
+            fi
+            echo "ghcr.io/bdk38/hellpot-community"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Checkout code
         uses: actions/checkout@v7
@@ -113,11 +134,19 @@ jobs:
           fetch-depth: 0
 
       - name: Login to Docker Hub
-        if: steps.mode.outputs.push == 'true'
+        if: steps.mode.outputs.dockerhub == 'true'
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Login to GitHub Container Registry
+        if: steps.mode.outputs.ghcr == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -129,7 +158,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: bdk38/hellpot-community
+          images: ${{ steps.mode.outputs.images }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

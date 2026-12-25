@@ -27,7 +27,9 @@ that previously came from overlapping workflows and slash-commands.
      - Linux packages (`.deb`, `.rpm`, `.apk`) installing `/usr/bin/hellpot`, `/etc/hellpot/config.toml`, and a disabled-by-default systemd unit (`/usr/lib/systemd/system/hellpot.service`)
      - `checksums.txt` (SHA-256)
    - publish the GitHub Release using the matching section of `CHANGELOG.md`
-   - build and push multi-arch Docker images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) to `bdk38/hellpot-community` (`X.Y.Z`, `X.Y`, `latest`) when `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets exist
+   - build and push multi-arch Docker images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) tagged `X.Y.Z`, `X.Y`, and `latest` to:
+     - Docker Hub `bdk38/hellpot-community`, when `DOCKERHUB_USERNAME` / `DOCKERHUB_TOKEN` secrets exist
+     - GitHub Container Registry `ghcr.io/bdk38/hellpot-community`, using the workflow `GITHUB_TOKEN` (`packages: write`)
 
 ## Dry-run testing
 
@@ -48,7 +50,14 @@ by running **Actions → Release → Run workflow** with `dry_run: true`.
 1. Confirm the Actions run succeeded.
 2. Spot-check one Linux archive/package and one macOS archive download + `checksums.txt`.
 3. If Docker secrets are configured, confirm the `X.Y.Z`, `X.Y`, and `latest` tags and multi-arch manifests on Docker Hub.
-4. Close any milestone / note unreleased items still on `main`.
+4. Confirm the same tags on GHCR:
+
+   ```bash
+   docker pull ghcr.io/bdk38/hellpot-community:<ver>
+   ```
+
+   After the **first** push, the GHCR package defaults to **private**. Set its visibility to **public** once under the package settings (HellPot → Packages → `hellpot-community` → Package settings → Change visibility). Later releases keep that visibility.
+5. Close any milestone / note unreleased items still on `main`.
 
 ## Why this is strict
 

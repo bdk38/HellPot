@@ -103,7 +103,7 @@ shasum -a 256 --ignore-missing -c checksums.txt
 
 ## Docker
 
-Multi-arch images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) are published to Docker Hub at [`bdk38/hellpot-community`](https://hub.docker.com/r/bdk38/hellpot-community) using a non-root distroless runtime (`gcr.io/distroless/static-debian13:nonroot`, UID `65532`, no shell).
+Multi-arch images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) are published to Docker Hub at [`bdk38/hellpot-community`](https://hub.docker.com/r/bdk38/hellpot-community) and to GitHub Container Registry at [`ghcr.io/bdk38/hellpot-community`](https://github.com/bdk38/HellPot/pkgs/container/hellpot-community), using a non-root distroless runtime (`gcr.io/distroless/static-debian13:nonroot`, UID `65532`, no shell).
 
 Tags do **not** use a leading `v` (e.g. `0.7.4`, `0.7`, `latest`).
 
@@ -111,6 +111,8 @@ Tags do **not** use a leading `v` (e.g. `0.7.4`, `0.7`, `latest`).
 
 ```bash
 docker pull bdk38/hellpot-community:latest
+# or, from GitHub Container Registry:
+docker pull ghcr.io/bdk38/hellpot-community:latest
 docker run -d --name hellpot -p 8080:8080 \
   -v hellpot-config:/config \
   -v hellpot-logs:/logs \
