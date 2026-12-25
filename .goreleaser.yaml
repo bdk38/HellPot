@@ -102,4 +102,6 @@ release:
     Multi-arch images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`):
     ```bash
     docker pull bdk38/hellpot-community:{{ .Version }}
+    # or, from GitHub Container Registry:
+    docker pull ghcr.io/bdk38/hellpot-community:{{ .Version }}
     ```
