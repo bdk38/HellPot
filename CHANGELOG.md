@@ -6,6 +6,9 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Bump Go toolchain to 1.26.12 (security patch catch-up from 1.26.5)
+
 ## [0.7.3] - 2026-11-10
 
 ### Dependencies

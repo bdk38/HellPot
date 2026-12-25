@@ -96,7 +96,7 @@ Download the latest release from
 
 ### Building from Source
 
-Requires the Go version in [`go.mod`](go.mod) (currently **Go 1.26.5**).
+Requires the Go version in [`go.mod`](go.mod) (currently **Go 1.26.12**).
 
 ```bash
 git clone https://github.com/bdk38/HellPot.git
