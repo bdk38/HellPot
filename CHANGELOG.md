@@ -6,8 +6,25 @@ Format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-25
+
+### Added
+- Release `tar.gz` archives for Linux (`amd64`, `arm64`, `armv7`, `386`) and macOS (`amd64`, `arm64`), each bundling `hellpot`, `LICENSE`, `README.md`, and a sample `config.toml` (#92)
+- Linux packages (`.deb`, `.rpm`, `.apk`) for `amd64`, `arm64`, `armv7`, and `386`, installing `/usr/bin/hellpot`, `/etc/hellpot/config.toml`, and a hardened systemd unit that is disabled by default (#92)
+- `checksums.txt` (SHA-256) covering all release archives and packages (#92)
+- Multi-arch Docker images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) on the non-root distroless `static-debian13` base, published to Docker Hub and to GitHub Container Registry at `ghcr.io/bdk38/hellpot-community` (#92, #93)
+
 ### Changed
-- Bump Go toolchain to 1.26.12 (security patch catch-up from 1.26.5)
+- Bump Go toolchain to 1.26.12 (security patch catch-up from 1.26.5) (#91)
+- Oversized request bodies now receive `413 Content Too Large` instead of `400`, and a request declaring an oversized body with `Expect: 100-continue` is rejected with 413 immediately, before `100 Continue` is sent (via fasthttp 1.83.0)
+
+### Fixed
+- Request targets containing a literal `#` (raw fragment marker) are now rejected with `400 Bad Request` (via fasthttp 1.82.0)
+- Request trailers are no longer visible through header lookups, so a client can no longer spoof the logged client IP by sending the configured `http.real_ip_header` as a trailer (via fasthttp 1.83.0)
+
+### Dependencies
+- Bump `github.com/valyala/fasthttp` 1.78.0 → 1.84.0 (#86, #87, #88, #89, #90)
+- Bump indirect deps: `golang.org/x/sys` 0.50.0 → 0.51.0, `github.com/klauspost/compress` 1.20.4 → 1.21.0, `golang.org/x/net` 0.62.0 → 0.65.0, `golang.org/x/text` 0.43.0 → 0.45.0, `github.com/molecule-man/go-brrr` 1.3.1 → 1.3.2-0.20261101111244-7f3bd1ff320b
 
 ## [0.7.3] - 2026-11-10
 

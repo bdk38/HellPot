@@ -22,7 +22,7 @@ to keep them hooked.
 
 ---
 
-**Latest release:** **[HellPot 0.7.3-Community](https://github.com/bdk38/HellPot/releases/tag/v0.7.3)**  
+**Latest release:** **[HellPot 0.7.4-Community](https://github.com/bdk38/HellPot/releases/tag/v0.7.4)**  
 *Linux & macOS archives, `.deb` / `.rpm` / `.apk` packages, and multi-arch Docker images*
 
 See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASING.md](docs/RELEASING.md).
