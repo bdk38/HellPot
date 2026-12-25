@@ -11,7 +11,7 @@ that previously came from overlapping workflows and slash-commands.
    - `CHANGELOG.md` → new `## [X.Y.Z] - YYYY-MM-DD` section (used directly as the GitHub Release body)
    - `README.md` latest-release links (if needed)
    - `SECURITY.md` supported versions (if needed)
-3. Ensure CI (`Vibe Check`) is green on `main`.
+3. Ensure CI is green on `main`.
 4. Tag **from `main` only**:
 
    ```bash

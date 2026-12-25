@@ -1,4 +1,4 @@
-name: Vibe Check
+name: CI
 permissions:
   contents: read
 

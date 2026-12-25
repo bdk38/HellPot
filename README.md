@@ -5,8 +5,12 @@
   <img src="https://tcp.ac/i/00ctL.gif" alt="HellPot"/>
 
 [![Go Version](https://img.shields.io/github/go-mod/go-version/bdk38/HellPot)](https://github.com/bdk38/HellPot)
-[![Go Report Card](https://goreportcard.com/badge/github.com/bdk38/HellPot)](https://goreportcard.com/report/github.com/bdk38/HellPot)
-[![GoDoc](https://godoc.org/github.com/bdk38/HellPot?status.svg)](https://godoc.org/github.com/bdk38/HellPot)
+[![CI](https://github.com/bdk38/HellPot/actions/workflows/go.yml/badge.svg?branch=main)](https://github.com/bdk38/HellPot/actions/workflows/go.yml)
+[![Latest release](https://img.shields.io/github/v/release/bdk38/HellPot)](https://github.com/bdk38/HellPot/releases)
+[![Docker](https://img.shields.io/docker/v/bdk38/hellpot-community?label=docker)](https://hub.docker.com/r/bdk38/hellpot-community)
+[![GHCR](https://img.shields.io/badge/GHCR-hellpot--community-blue)](https://github.com/bdk38/HellPot/pkgs/container/hellpot-community)
+[![Go Reference](https://pkg.go.dev/badge/github.com/bdk38/HellPot.svg)](https://pkg.go.dev/github.com/bdk38/HellPot)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/bdk38/HellPot/badge)](https://scorecard.dev/viewer/?uri=github.com/bdk38/HellPot)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/bdk38/HellPot/blob/main/LICENSE)
 
 </div>
