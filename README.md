@@ -23,13 +23,101 @@ to keep them hooked.
 ---
 
 **Latest release:** **[HellPot 0.7.3-Community](https://github.com/bdk38/HellPot/releases/tag/v0.7.3)**  
-*pre-built binaries for Linux and macOS*
+*Linux & macOS archives, `.deb` / `.rpm` / `.apk` packages, and multi-arch Docker images*
 
 See [CHANGELOG.md](CHANGELOG.md) and [docs/RELEASING.md](docs/RELEASING.md).
 
 ---
 
+## Installation
+
+All release artifacts are published on the [GitHub Releases](https://github.com/bdk38/HellPot/releases) page alongside `checksums.txt` (SHA-256).
+
+### Linux packages (`.deb`, `.rpm`, `.apk`)
+
+Packages install `/usr/bin/hellpot`, a default config at `/etc/hellpot/config.toml` (bound to `127.0.0.1:8080`), and a hardened systemd unit at `/usr/lib/systemd/system/hellpot.service`. The service is **disabled by default** and is not started automatically on install.
+
+**Debian / Ubuntu (`.deb`):**
+
+```bash
+# Replace VERSION and ARCH (amd64, arm64, armhf, i386)
+curl -LO https://github.com/bdk38/HellPot/releases/download/vVERSION/hellpot_VERSION_ARCH.deb
+sudo apt install ./hellpot_VERSION_ARCH.deb
+```
+
+**RHEL / Fedora / Rocky / AlmaLinux (`.rpm`):**
+
+```bash
+# Replace VERSION and ARCH (x86_64, aarch64, armv7hl, i386)
+curl -LO https://github.com/bdk38/HellPot/releases/download/vVERSION/hellpot-VERSION-1.ARCH.rpm
+sudo dnf install ./hellpot-VERSION-1.ARCH.rpm
+```
+
+**Alpine Linux (`.apk`):**
+
+```bash
+# Replace VERSION and ARCH (x86_64, aarch64, armv7, x86)
+curl -LO https://github.com/bdk38/HellPot/releases/download/vVERSION/hellpot_VERSION_ARCH.apk
+sudo apk add --allow-untrusted ./hellpot_VERSION_ARCH.apk
+```
+
+**Enable and start with systemd** (after reviewing `/etc/hellpot/config.toml`):
+
+```bash
+sudo $EDITOR /etc/hellpot/config.toml
+sudo systemctl daemon-reload
+sudo systemctl enable --now hellpot
+sudo journalctl -u hellpot -f
+```
+
+### Pre-built archives (Linux & macOS)
+
+Static `tar.gz` archives include the `hellpot` binary, `LICENSE`, `README.md`, and sample `config.toml`:
+
+| Platform | Architectures | Archive pattern |
+|----------|---------------|-----------------|
+| Linux | `amd64`, `arm64`, `armv7`, `386` | `hellpot_<VERSION>_linux_<ARCH>.tar.gz` |
+| macOS | `amd64` (Intel), `arm64` (Apple Silicon) | `hellpot_<VERSION>_darwin_<ARCH>.tar.gz` |
+
+```bash
+# Example: Linux amd64 (swap OS/ARCH as needed)
+tar -xzf hellpot_VERSION_linux_amd64.tar.gz
+./hellpot --config config.toml
+```
+
+You can also generate a fresh default config in the current directory with `./hellpot --genconfig`.
+
+### Verify checksums
+
+Download `checksums.txt` from the same release and verify your file before installing:
+
+```bash
+# Linux
+sha256sum --ignore-missing -c checksums.txt
+
+# macOS
+shasum -a 256 --ignore-missing -c checksums.txt
+```
+
+---
+
 ## Docker
+
+Multi-arch images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`) are published to Docker Hub at [`bdk38/hellpot-community`](https://hub.docker.com/r/bdk38/hellpot-community) using a non-root distroless runtime (`gcr.io/distroless/static-debian13:nonroot`, UID `65532`, no shell).
+
+Tags do **not** use a leading `v` (e.g. `0.7.4`, `0.7`, `latest`).
+
+### Pull and run
+
+```bash
+docker pull bdk38/hellpot-community:latest
+docker run -d --name hellpot -p 8080:8080 \
+  -v hellpot-config:/config \
+  -v hellpot-logs:/logs \
+  bdk38/hellpot-community:latest
+```
+
+### Docker Compose
 
 No host config/log directories to create. Compose uses named volumes that are
 seeded from the image on first start.
@@ -84,17 +172,7 @@ sudo chown -R 65532:65532 config logs
 
 ---
 
-## Quick Start (Binary)
-
-Download the latest release from
-[HellPot 0.7.3-Community](https://github.com/bdk38/HellPot/releases/tag/v0.7.3).
-
-```bash
-./HellPot --genconfig
-./HellPot --config config.toml
-```
-
-### Building from Source
+## Building from Source
 
 Requires the Go version in [`go.mod`](go.mod) (currently **Go 1.26.12**).
 

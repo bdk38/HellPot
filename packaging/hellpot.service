@@ -1,0 +1,34 @@
+[Unit]
+Description=HellPot HTTP Honeypot
+Documentation=https://github.com/bdk38/HellPot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=hellpot
+LogsDirectory=hellpot
+ConfigurationDirectory=hellpot
+Environment=HOME=/var/lib/hellpot
+ExecStart=/usr/bin/hellpot --nocolor -c /etc/hellpot/config.toml
+Restart=on-failure
+RestartSec=5s
+
+# Security hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadOnlyPaths=/etc/hellpot
+
+# Resource guardrails (adjust in a drop-in override if needed)
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,105 @@
+version: 2
+
+project_name: hellpot
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: hellpot
+    main: ./cmd/HellPot
+    binary: hellpot
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      # cmd/HellPot/HellPot.go strips the leading "v" via version[1:]
+      - -s -w -X main.version=v{{ .Version }}
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+      - arm
+      - "386"
+    goarm:
+      - "7"
+    ignore:
+      - goos: darwin
+        goarch: "386"
+      - goos: darwin
+        goarch: arm
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ if .Arm }}v{{ .Arm }}{{ end }}
+    files:
+      - LICENSE
+      - README.md
+      - config.toml
+
+nfpms:
+  - id: packages
+    package_name: hellpot
+    file_name_template: "{{ .ConventionalFileName }}"
+    homepage: https://github.com/bdk38/HellPot
+    maintainer: Wayne King <244781262+bdk38@users.noreply.github.com>
+    description: Endless HTTP honeypot that traps unruly bots in a Markov stream
+    license: MIT
+    formats:
+      - deb
+      - rpm
+      - apk
+    bindir: /usr/bin
+    contents:
+      - src: packaging/hellpot.service
+        dst: /usr/lib/systemd/system/hellpot.service
+        file_info:
+          mode: 0644
+      - src: config.toml
+        dst: /etc/hellpot/config.toml
+        type: config|noreplace
+        file_info:
+          mode: 0644
+      - src: LICENSE
+        dst: /usr/share/doc/hellpot/LICENSE
+        file_info:
+          mode: 0644
+      - src: README.md
+        dst: /usr/share/doc/hellpot/README.md
+        file_info:
+          mode: 0644
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  # Hand-written CHANGELOG.md is passed via --release-notes in release.yml
+  disable: true
+
+release:
+  draft: false
+  prerelease: auto
+  footer: |
+    ---
+
+    ### Verify checksums
+    ```bash
+    sha256sum -c checksums.txt
+    ```
+
+    ### Docker
+    Multi-arch images (`linux/amd64`, `linux/arm64`, `linux/arm/v7`):
+    ```bash
+    docker pull bdk38/hellpot-community:{{ .Version }}
+    ```
